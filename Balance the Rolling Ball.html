@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Balance the Rolling Ball — Coastal Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sky-top: #38bdf8;
+            --sky-bottom: #fef08a;
+            --ocean-deep: #0284c7;
+            --ocean-light: #2dd4bf;
+            --sand-gold: #fde68a;
+            --wood-warm: #b45309;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #0ea5e9;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Glassmorphic Coastal Panels */
+        .coastal-panel {
+            background: rgba(255, 252, 245, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 20px 40px rgba(3, 105, 161, 0.25), inset 0 2px 4px rgba(255, 255, 255, 0.8);
+        }
+
+        /* Bubble 3D Buttons */
+        .btn-coastal {
+            position: relative;
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18), 0 10px 20px rgba(0, 0, 0, 0.12);
+        }
+        .btn-coastal:hover {
+            filter: brightness(1.05);
+            transform: translateY(-2px);
+        }
+        .btn-coastal:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Mobile Tilt Pad Controls */
+        .tilt-pad {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(254, 243, 199, 0.78) 100%);
+            backdrop-filter: blur(8px);
+            border: 3px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 8px 0 rgba(180, 83, 9, 0.35), 0 12px 24px rgba(2, 132, 199, 0.28);
+            transition: transform 0.08s ease, background 0.08s ease;
+        }
+        .tilt-pad.pressed, .tilt-pad:active {
+            transform: translateY(5px) scale(0.96);
+            background: linear-gradient(180deg, #fde68a 0%, #fcd34d 100%);
+            box-shadow: 0 3px 0 rgba(180, 83, 9, 0.4), 0 5px 12px rgba(2, 132, 199, 0.2);
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-7px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        /* Custom Scrollbar for Level Select */
+        .level-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+        .level-grid::-webkit-scrollbar-thumb {
+            background: rgba(14, 165, 233, 0.4);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <!-- Main Interactive Game Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Top HUD Overlay (Visible during gameplay) -->
+        <div id="hud-overlay" class="hidden fixed top-0 left-0 right-0 z-20 px-3 pt-3 sm:px-6 sm:pt-4 flex items-center justify-between pointer-events-none">
+            <!-- Left: Level & Score Pills -->
+            <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+                <div class="coastal-panel px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2">
+                    <span class="text-lg sm:text-xl">🏖️</span>
+                    <div>
+                        <div id="hud-level-label" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-sky-700 leading-none">Level 1</div>
+                        <div id="hud-level-name" class="font-display text-sm sm:text-base font-bold text-amber-900 leading-tight">Sunny Pier</div>
+                    </div>
+                </div>
+
+                <div class="coastal-panel px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2">
+                    <span class="text-lg sm:text-xl">🐚</span>
+                    <div>
+                        <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-700 leading-none">Score</div>
+                        <div id="hud-score" class="font-display text-sm sm:text-base font-bold text-sky-900 leading-tight">0</div>
+                    </div>
+                </div>
+
+                <div id="hud-timer-box" class="coastal-panel px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2">
+                    <span class="text-lg sm:text-xl">⏱️</span>
+                    <div>
+                        <div id="hud-timer-label" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-teal-700 leading-none">Time</div>
+                        <div id="hud-timer" class="font-display text-sm sm:text-base font-bold text-slate-800 leading-tight">0.0s</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Gyro, Sound & Pause Controls -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-gyro" title="Toggle Phone Tilt (Gyroscope)" class="coastal-panel btn-coastal w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sky-800 font-bold text-lg">
+                    <span id="gyro-icon">📱</span>
+                </button>
+                <button id="btn-sound" title="Toggle Sound" class="coastal-panel btn-coastal w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sky-800 font-bold text-lg">
+                    <span id="sound-icon">🔊</span>
+                </button>
+                <button id="btn-pause" title="Pause Game" class="coastal-panel btn-coastal w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-amber-900 font-bold text-lg">
+                    ⏸️
+                </button>
+            </div>
+        </div>
+
+        <!-- Wind & Balance Indicator Strip (Subtle Top Center Gauge during play) -->
+        <div id="tilt-gauge-container" class="hidden fixed top-20 sm:top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none flex flex-col items-center gap-1">
+            <div class="bg-white/75 backdrop-blur-md px-3 py-1 rounded-full border border-white/90 shadow-sm flex items-center gap-2 text-xs font-bold text-sky-900">
+                <span>TILT</span>
+                <div class="w-24 sm:w-32 h-2 bg-sky-200/80 rounded-full overflow-hidden relative">
+                    <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-amber-600/60 -translate-x-1/2"></div>
+                    <div id="tilt-gauge-dot" class="w-3 h-2 bg-amber-500 rounded-full absolute top-0 left-1/2 -translate-x-1/2 transition-transform duration-75"></div>
+                </div>
+                <span id="wind-badge" class="hidden text-teal-700 flex items-center gap-1">🍃 <span id="wind-dir-text">Breeze</span></span>
+            </div>
+        </div>
+
+        <!-- Bottom Touch Controls for Mobile & Tablet -->
+        <div id="touch-controls" class="hidden fixed bottom-4 sm:bottom-6 left-0 right-0 z-20 px-4 sm:px-8 flex items-center justify-between pointer-events-none">
+            <button id="btn-tilt-left" aria-label="Tilt Left" class="tilt-pad pointer-events-auto w-24 h-20 sm:w-28 sm:h-24 rounded-3xl flex flex-col items-center justify-center text-amber-950 active:outline-none">
+                <svg class="w-9 h-9 sm:w-10 sm:h-10 text-sky-700" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span class="font-display text-xs sm:text-sm font-bold tracking-wide text-amber-900">TILT LEFT</span>
+            </button>
+
+            <!-- Center Drag Hint Pill -->
+            <div class="hidden md:flex bg-white/65 backdrop-blur-sm px-4 py-2 rounded-full border border-white/80 text-xs font-semibold text-sky-900 shadow-sm">
+                Use ◀ / ▶ Keys, Drag Screen, or Tap Buttons
+            </div>
+
+            <button id="btn-tilt-right" aria-label="Tilt Right" class="tilt-pad pointer-events-auto w-24 h-20 sm:w-28 sm:h-24 rounded-3xl flex flex-col items-center justify-center text-amber-950 active:outline-none">
+                <svg class="w-9 h-9 sm:w-10 sm:h-10 text-sky-700" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+                <span class="font-display text-xs sm:text-sm font-bold tracking-wide text-amber-900">TILT RIGHT</span>
+            </button>
+        </div>
+
+        <!-- Toast Notification Pill (Replaces alert) -->
+        <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 bg-sky-900/90 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-xl border border-sky-400/40 text-center max-w-[90vw]">
+            Notification
+        </div>
+
+        <!-- START / MAIN MENU MODAL -->
+        <div id="menu-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/20 backdrop-blur-[2px]">
+            <div class="coastal-panel w-full max-w-lg rounded-[2rem] p-6 sm:p-8 text-center relative overflow-hidden">
+                <!-- Decorative Sun & Wave Corner Badges -->
+                <div class="inline-flex items-center gap-2 bg-amber-100 border border-amber-300 text-amber-900 px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 shadow-sm">
+                    <span>☀️ Coastal Physics Arcade</span>
+                </div>
+
+                <h1 class="font-display text-3xl sm:text-5xl font-bold text-sky-950 tracking-tight leading-tight animate-float">
+                    Balance the <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-teal-500 to-amber-500">Rolling Ball</span>
+                </h1>
+
+                <p class="mt-2.5 text-sm sm:text-base text-slate-600 font-medium max-w-md mx-auto">
+                    Tilt coastal wooden piers, ride sea breezes, collect golden seashells, and keep your beach sphere out of the waves!
+                </p>
+
+                <!-- Best Records Summary -->
+                <div class="mt-5 grid grid-cols-2 gap-3 max-w-sm mx-auto">
+                    <div class="bg-sky-50/90 border-2 border-sky-200/80 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold uppercase text-sky-700">Campaign Stars</div>
+                        <div id="menu-stars-count" class="font-display text-xl font-bold text-amber-500">0 / 15 ★</div>
+                    </div>
+                    <div class="bg-amber-50/90 border-2 border-amber-200/80 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold uppercase text-amber-800">Endless Best</div>
+                        <div id="menu-endless-best" class="font-display text-xl font-bold text-sky-800">0.0s</div>
+                    </div>
+                </div>
+
+                <!-- Primary Action Buttons -->
+                <div class="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+                    <button id="btn-play-campaign" class="btn-coastal flex-1 bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 font-display text-lg sm:text-xl font-bold py-3.5 px-6 rounded-2xl border-2 border-amber-200 flex items-center justify-center gap-2">
+                        <span>🏖️</span> Play Levels
+                    </button>
+                    <button id="btn-play-endless" class="btn-coastal flex-1 bg-gradient-to-b from-teal-400 to-sky-600 text-white font-display text-lg sm:text-xl font-bold py-3.5 px-6 rounded-2xl border-2 border-teal-200 flex items-center justify-center gap-2">
+                        <span>🌊</span> Endless Survival
+                    </button>
+                </div>
+
+                <!-- How to Play & Controls Strip -->
+                <div class="mt-6 pt-4 border-t border-amber-900/10 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-slate-600">
+                    <span class="flex items-center gap-1.5">👆 Tap/Hold Left & Right</span>
+                    <span class="flex items-center gap-1.5">↔️ Drag Anywhere</span>
+                    <span class="flex items-center gap-1.5">⌨️ A/D or Arrows</span>
+                    <span class="flex items-center gap-1.5">📱 Gyro Tilt Ready</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- LEVEL SELECT MODAL -->
+        <div id="level-select-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/30 backdrop-blur-sm">
+            <div class="coastal-panel w-full max-w-xl rounded-[2rem] p-5 sm:p-7 flex flex-col max-h-[88vh]">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Coastal Archipelago</span>
+                        <h2 class="font-display text-2xl sm:text-3xl font-bold text-sky-950">Select a Pier</h2>
+                    </div>
+                    <button id="btn-back-menu" class="btn-coastal bg-white hover:bg-amber-50 text-slate-700 font-bold px-4 py-2 rounded-xl border border-slate-200 text-sm">
+                        ✕ Back
+                    </button>
+                </div>
+
+                <div id="level-grid" class="level-grid grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 py-1">
+                    <!-- Dynamically populated level cards -->
+                </div>
+            </div>
+        </div>
+
+        <!-- PAUSE MODAL -->
+        <div id="pause-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/40 backdrop-blur-sm">
+            <div class="coastal-panel w-full max-w-sm rounded-[2rem] p-6 sm:p-8 text-center">
+                <div class="text-4xl mb-2">⛱️</div>
+                <h2 class="font-display text-3xl font-bold text-sky-950">Game Paused</h2>
+                <p class="text-sm text-slate-600 mt-1">Take a breather by the ocean waves.</p>
+
+                <div class="mt-6 flex flex-col gap-3">
+                    <button id="btn-resume" class="btn-coastal w-full bg-gradient-to-b from-teal-400 to-sky-600 text-white font-display text-lg font-bold py-3 rounded-2xl border-2 border-teal-200">
+                        ▶ Resume
+                    </button>
+                    <button id="btn-restart-pause" class="btn-coastal w-full bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-display text-lg font-bold py-3 rounded-2xl border-2 border-amber-200">
+                        ↻ Restart Pier
+                    </button>
+                    <button id="btn-quit-menu" class="btn-coastal w-full bg-white text-slate-700 font-display text-base font-bold py-3 rounded-2xl border-2 border-slate-200">
+                        🏠 Main Menu
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME OVER / LEVEL COMPLETE MODAL -->
+        <div id="result-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/40 backdrop-blur-sm">
+            <div class="coastal-panel w-full max-w-md rounded-[2rem] p-6 sm:p-8 text-center">
+                <div id="result-emoji" class="text-5xl mb-2 animate-float">🌊</div>
+                <h2 id="result-title" class="font-display text-3xl sm:text-4xl font-bold text-sky-950">Splash!</h2>
+                <p id="result-subtitle" class="text-sm sm:text-base text-slate-600 mt-1 font-medium">The beach ball rolled into the surf.</p>
+
+                <!-- Star Rating (Shown on Level Victory) -->
+                <div id="result-stars" class="hidden my-4 flex items-center justify-center gap-2 text-3xl sm:text-4xl">
+                    <span>★</span><span>★</span><span>★</span>
+                </div>
+
+                <!-- Run Stats Card -->
+                <div class="my-5 bg-white/80 border-2 border-sky-100 rounded-2xl p-4 grid grid-cols-3 gap-2">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Score</div>
+                        <div id="result-score" class="font-display text-xl font-bold text-sky-900">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Shells</div>
+                        <div id="result-shells" class="font-display text-xl font-bold text-amber-600">0/0</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Time</div>
+                        <div id="result-time" class="font-display text-xl font-bold text-teal-700">0.0s</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button id="btn-result-primary" class="btn-coastal flex-1 bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 font-display text-lg font-bold py-3.5 px-5 rounded-2xl border-2 border-amber-200">
+                        ↻ Try Again
+                    </button>
+                    <button id="btn-result-menu" class="btn-coastal bg-white text-slate-700 font-display text-base font-bold py-3.5 px-5 rounded-2xl border-2 border-slate-200">
+                        🏠 Menu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * BALANCE THE ROLLING BALL — COASTAL EDITION
+         * Complete self-contained HTML5 Canvas game with Web Audio synthesis,
+         * responsive multi-input controls, and custom coastal physics.
+         * ============================================================================
+         */
+
+        // --- 1. WEB AUDIO API SOUND SYNTHESIZER ---
+        class CoastalAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.lastRollSoundTime = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) this.init();
+                return this.enabled;
+            }
+
+            // Soft wooden click / UI tap
+            playTap() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.06);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.065);
+            }
+
+            // Sparkling golden seashell / pearl chime
+            playShellCollect(combo = 1) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const baseFreq = 587.33 * Math.pow(1.06, Math.min(combo, 8)); // D5 ascending
+                [1, 1.5].forEach((mult, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(baseFreq * mult, now + idx * 0.045);
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.045);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.045);
+                    osc.stop(now + idx * 0.045 + 0.36);
+                });
+            }
+
+            // Subtle wooden board creak / rolling feedback when speed changes quickly
+            playWoodCreak(intensity = 0.5) {
+                if (!this.enabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastRollSoundTime < 0.16) return;
+                this.lastRollSoundTime = now;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(110 + intensity * 45, now);
+                osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+                gain.gain.setValueAtTime(Math.min(0.06, intensity * 0.05), now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.095);
+            }
+
+            // Ocean water splash when falling off the pier
+            playSplash() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.65;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.22));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(650, now);
+                filter.frequency.exponentialRampToValueAtTime(180, now + 0.6);
+                filter.Q.value = 1.2;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // Sunny coastal marimba/chime victory fanfare
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = now + i * 0.1;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.2, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.46);
+                });
+            }
+        }
+
+        const audio = new CoastalAudio();
+
+        // --- 2. LEVEL DEFINITIONS & PROGRESSIVE ARCHITECTURE ---
+        const LEVELS = [
+            {
+                id: 1,
+                name: "Sunny Pier",
+                subtitle: "Gentle morning waves & wide cedar planks",
+                beamWidthRatio: 0.62,
+                maxTiltDeg: 26,
+                tiltSpeed: 1.55,
+                gravity: 680,
+                friction: 0.992,
+                windStrength: 0,
+                windInterval: 0,
+                targetTime: 18,
+                shellsCount: 5,
+                skyTheme: 'morning',
+                movingPivot: false,
+                targetZoneMode: 'goal', // Reach the highlighted tiki-lantern zone and hold or collect all shells
+                description: "Collect the golden shells and guide the ball into the sunlit Tiki Beacon!"
+            },
+            {
+                id: 2,
+                name: "Tidal Seesaw",
+                subtitle: "Rhythmic ocean swells rock the boardwalk",
+                beamWidthRatio: 0.56,
+                maxTiltDeg: 28,
+                tiltSpeed: 1.7,
+                gravity: 730,
+                friction: 0.993,
+                windStrength: 28,
+                windInterval: 5.5,
+                targetTime: 22,
+                shellsCount: 6,
+                skyTheme: 'noon',
+                movingPivot: true,
+                pivotAmpY: 16,
+                pivotSpeed: 1.6,
+                targetZoneMode: 'goal',
+                description: "The pier rises and dips with the tide. Stay centered and collect all shells!"
+            },
+            {
+                id: 3,
+                name: "Ocean Breeze",
+                subtitle: "Gusty trade winds push the beach sphere",
+                beamWidthRatio: 0.52,
+                maxTiltDeg: 30,
+                tiltSpeed: 1.85,
+                gravity: 760,
+                friction: 0.994,
+                windStrength: 135,
+                windInterval: 4.2,
+                targetTime: 25,
+                shellsCount: 7,
+                skyTheme: 'noon',
+                movingPivot: true,
+                pivotAmpY: 12,
+                pivotSpeed: 1.3,
+                targetZoneMode: 'goal',
+                description: "Watch the wind particles! Counter-tilt against coastal gusts to keep control."
+            },
+            {
+                id: 4,
+                name: "Sunset Archipelago",
+                subtitle: "Narrow golden-hour bridge & shifting tides",
+                beamWidthRatio: 0.46,
+                maxTiltDeg: 32,
+                tiltSpeed: 2.0,
+                gravity: 800,
+                friction: 0.994,
+                windStrength: 165,
+                windInterval: 3.6,
+                targetTime: 28,
+                shellsCount: 8,
+                skyTheme: 'sunset',
+                movingPivot: true,
+                pivotAmpX: 38,
+                pivotAmpY: 18,
+                pivotSpeed: 1.7,
+                targetZoneMode: 'goal',
+                description: "A narrower driftwood bridge swaying at sunset. Precision tilting required!"
+            },
+            {
+                id: 5,
+                name: "Stormy Boardwalk",
+                subtitle: "High winds, steep angles & master balance",
+                beamWidthRatio: 0.42,
+                maxTiltDeg: 34,
+                tiltSpeed: 2.15,
+                gravity: 850,
+                friction: 0.995,
+                windStrength: 215,
+                windInterval: 3.0,
+                targetTime: 32,
+                shellsCount: 9,
+                skyTheme: 'storm',
+                movingPivot: true,
+                pivotAmpX: 48,
+                pivotAmpY: 22,
+                pivotSpeed: 2.1,
+                targetZoneMode: 'goal',
+                description: "Conquer the squall! Survive the gusts and claim the final pearl beacon."
+            }
+        ];
+
+        // --- 3. GAME STATE & PERSISTENCE ---
+        const STORAGE_KEY = 'balance_rolling_ball_coastal_v1';
+        let saveData = {
+            stars: {}, // { 1: 3, 2: 2, ... }
+            endlessBestTime: 0,
+            endlessBestScore: 0
+        };
+
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                saveData = { ...saveData, ...JSON.parse(raw) };
+            }
+        } catch (e) {
+            console.warn('Storage unavailable', e);
+        }
+
+        function persistSave() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+            } catch (e) {}
+        }
+
+        // Canvas & Sizing
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Game Runtime State
+        const state = {
+            screen: 'menu', // 'menu', 'levels', 'playing', 'paused', 'result'
+            mode: 'campaign', // 'campaign' | 'endless'
+            currentLevelIndex: 0,
+            score: 0,
+            elapsedTime: 0,
+            shellsCollected: 0,
+            totalShells: 0,
+            combo: 0,
+
+            // Platform / Beam Physics
+            beam: {
+                baseX: width / 2,
+                baseY: height * 0.56,
+                x: width / 2,
+                y: height * 0.56,
+                width: 340,
+                thickness: 22,
+                angle: 0,        // radians
+                angularVel: 0,
+                maxAngle: 0.48
+            },
+
+            // Rolling Beach Ball Physics
+            ball: {
+                s: 0,            // position along beam from center (-beam.width/2 to +beam.width/2)
+                v: 0,            // velocity along beam (px/s)
+                radius: 20,
+                rotation: 0,     // visual spin angle
+                onBeam: true,
+                worldX: width / 2,
+                worldY: height * 0.56 - 20,
+                vx: 0,
+                vy: 0,
+                trail: []
+            },
+
+            // Goal Beacon on Beam (for Campaign)
+            goal: {
+                s: 0,
+                width: 58,
+                holdProgress: 0, // 0 to 1
+                requiredHold: 1.35,
+                active: false
+            },
+
+            // Collectibles & Obstacles
+            shells: [],
+            particles: [],
+            splashes: [],
+            windParticles: [],
+            seagulls: [],
+            clouds: [],
+
+            // Wind System
+            wind: {
+                currentForce: 0,
+                targetForce: 0,
+                timer: 0,
+                nextChange: 3.5
+            },
+
+            // Input State
+            input: {
+                left: false,
+                right: false,
+                dragActive: false,
+                dragStartX: 0,
+                dragDelta: 0,
+                gyroEnabled: false,
+                gyroGamma: 0 // -45 to +45 deg
+            }
+        };
+
+        // --- 4. SCENERY INITIALIZATION (CLOUDS, SEAGULLS, PARTICLES) ---
+        function initAmbientScenery() {
+            state.clouds = [];
+            for (let i = 0; i < 6; i++) {
+                state.clouds.push({
+                    x: Math.random() * width,
+                    y: 45 + Math.random() * (height * 0.24),
+                    scale: 0.6 + Math.random() * 0.7,
+                    speed: 8 + Math.random() * 14
+                });
+            }
+
+            state.seagulls = [];
+            for (let i = 0; i < 4; i++) {
+                state.seagulls.push({
+                    x: Math.random() * width,
+                    y: 70 + Math.random() * (height * 0.25),
+                    speed: 35 + Math.random() * 35,
+                    wingPhase: Math.random() * Math.PI * 2,
+                    scale: 0.65 + Math.random() * 0.45,
+                    dir: Math.random() > 0.5 ? 1 : -1
+                });
+            }
+
+            state.windParticles = [];
+            for (let i = 0; i < 28; i++) {
+                state.windParticles.push({
+                    x: Math.random() * width,
+                    y: height * 0.2 + Math.random() * (height * 0.55),
+                    len: 25 + Math.random() * 45,
+                    speed: 120 + Math.random() * 180,
+                    alpha: 0.15 + Math.random() * 0.35
+                });
+            }
+        }
+        initAmbientScenery();
+
+        // --- 5. LEVEL & ENDLESS SETUP ---
+        function startLevel(index) {
+            state.mode = 'campaign';
+            state.currentLevelIndex = index;
+            const cfg = LEVELS[index];
+
+            resetRunState(cfg);
+            spawnCampaignShells(cfg);
+            setScreen('playing');
+        }
+
+        function startEndless() {
+            state.mode = 'endless';
+            const endlessCfg = {
+                id: 99,
+                name: "Endless Surf",
+                beamWidthRatio: 0.54,
+                maxTiltDeg: 32,
+                tiltSpeed: 1.95,
+                gravity: 760,
+                friction: 0.993,
+                windStrength: 90,
+                windInterval: 4.0,
+                skyTheme: 'morning',
+                movingPivot: true,
+                pivotAmpX: 25,
+                pivotAmpY: 14,
+                pivotSpeed: 1.4
+            };
+
+            resetRunState(endlessCfg);
+            spawnEndlessShell();
+            setScreen('playing');
+        }
+
+        function resetRunState(cfg) {
+            state.score = 0;
+            state.elapsedTime = 0;
+            state.shellsCollected = 0;
+            state.combo = 0;
+            state.particles = [];
+            state.splashes = [];
+
+            const minDim = Math.min(width, height);
+            const computedBeamWidth = Math.max(230, Math.min(width * 0.84, width * cfg.beamWidthRatio));
+
+            state.beam.baseX = width / 2;
+            state.beam.baseY = height * 0.55;
+            state.beam.x = state.beam.baseX;
+            state.beam.y = state.beam.baseY;
+            state.beam.width = computedBeamWidth;
+            state.beam.thickness = Math.max(18, Math.min(24, minDim * 0.032));
+            state.beam.angle = (Math.random() > 0.5 ? 1 : -1) * 0.035; // Tiny initial nudge so player immediately engages
+            state.beam.angularVel = 0;
+            state.beam.maxAngle = (cfg.maxTiltDeg * Math.PI) / 180;
+
+            state.ball.radius = Math.max(16, Math.min(22, minDim * 0.03));
+            state.ball.s = 0;
+            state.ball.v = 0;
+            state.ball.rotation = 0;
+            state.ball.onBeam = true;
+            state.ball.trail = [];
+            updateBallWorldPosition();
+
+            state.wind.currentForce = 0;
+            state.wind.targetForce = 0;
+            state.wind.timer = 0;
+            state.wind.nextChange = cfg.windInterval || 4.0;
+
+            // Setup Goal Beacon for Campaign
+            if (state.mode === 'campaign') {
+                const side = Math.random() > 0.5 ? 1 : -1;
+                state.goal.s = side * (state.beam.width * 0.31);
+                state.goal.width = Math.max(54, state.ball.radius * 3.1);
+                state.goal.holdProgress = 0;
+                state.goal.active = false; // Unlocks once all shells on pier are collected!
+            } else {
+                state.goal.active = false;
+            }
+
+            updateHUD();
+        }
+
+        function spawnCampaignShells(cfg) {
+            state.shells = [];
+            state.totalShells = cfg.shellsCount;
+            const usableHalf = state.beam.width * 0.42;
+
+            for (let i = 0; i < cfg.shellsCount; i++) {
+                // Distribute shells symmetrically & interestingly across the pier, avoiding dead center
+                const t = cfg.shellsCount === 1 ? 0.5 : i / (cfg.shellsCount - 1);
+                let sPos = -usableHalf + t * (usableHalf * 2);
+                if (Math.abs(sPos) < 28) sPos += (sPos >= 0 ? 34 : -34);
+
+                state.shells.push({
+                    s: sPos,
+                    collected: false,
+                    bobPhase: i * 0.9,
+                    isPearl: i % 3 === 2
+                });
+            }
+        }
+
+        function spawnEndlessShell() {
+            const usableHalf = state.beam.width * 0.41;
+            let sPos = (Math.random() * 2 - 1) * usableHalf;
+            if (Math.abs(sPos - state.ball.s) < 65) {
+                sPos = state.ball.s > 0 ? -usableHalf * 0.7 : usableHalf * 0.7;
+            }
+            state.shells.push({
+                s: sPos,
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2,
+                isPearl: Math.random() > 0.65
+            });
+        }
+
+        // --- 6. UI NAVIGATION & HUD UPDATES ---
+        const screens = {
+            menu: document.getElementById('menu-screen'),
+            levels: document.getElementById('level-select-screen'),
+            paused: document.getElementById('pause-screen'),
+            result: document.getElementById('result-screen')
+        };
+
+        const hudOverlay = document.getElementById('hud-overlay');
+        const touchControls = document.getElementById('touch-controls');
+        const tiltGaugeContainer = document.getElementById('tilt-gauge-container');
+
+        function setScreen(newScreen) {
+            state.screen = newScreen;
+            Object.values(screens).forEach(el => el.classList.add('hidden'));
+
+            const isPlayingOrPaused = newScreen === 'playing' || newScreen === 'paused';
+            hudOverlay.classList.toggle('hidden', !isPlayingOrPaused);
+            touchControls.classList.toggle('hidden', newScreen !== 'playing');
+            tiltGaugeContainer.classList.toggle('hidden', newScreen !== 'playing');
+
+            if (newScreen === 'menu') {
+                refreshMenuStats();
+                screens.menu.classList.remove('hidden');
+            } else if (newScreen === 'levels') {
+                renderLevelGrid();
+                screens.levels.classList.remove('hidden');
+            } else if (newScreen === 'paused') {
+                screens.paused.classList.remove('hidden');
+            } else if (newScreen === 'result') {
+                screens.result.classList.remove('hidden');
+            }
+        }
+
+        function refreshMenuStats() {
+            const totalStars = Object.values(saveData.stars).reduce((a, b) => a + b, 0);
+            document.getElementById('menu-stars-count').textContent = `${totalStars} / ${LEVELS.length * 3} ★`;
+            document.getElementById('menu-endless-best').textContent = `${saveData.endlessBestTime.toFixed(1)}s`;
+        }
+
+        function renderLevelGrid() {
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+
+            LEVELS.forEach((lvl, idx) => {
+                const earnedStars = saveData.stars[lvl.id] || 0;
+                const prevStars = idx === 0 ? 1 : (saveData.stars[LEVELS[idx - 1].id] || 0);
+                const unlocked = idx === 0 || prevStars > 0 || earnedStars > 0;
+
+                const card = document.createElement('button');
+                card.className = `btn-coastal text-left p-4 rounded-2xl border-2 transition-all flex flex-col justify-between ${
+                    unlocked
+                        ? 'bg-white/95 border-sky-200 hover:border-amber-400 cursor-pointer'
+                        : 'bg-slate-100/80 border-slate-200 opacity-70 cursor-not-allowed'
+                }`;
+
+                const starHtml = [1, 2, 3].map(s =>
+                    `<span class="${s <= earnedStars ? 'text-amber-400' : 'text-slate-300'}">★</span>`
+                ).join('');
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between w-full mb-1">
+                        <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                            unlocked ? 'bg-sky-100 text-sky-800' : 'bg-slate-200 text-slate-500'
+                        }">Pier ${lvl.id}</span>
+                        <div class="text-lg leading-none">${unlocked ? starHtml : '🔒'}</div>
+                    </div>
+                    <div class="font-display text-lg font-bold text-slate-900 mt-1">${lvl.name}</div>
+                    <div class="text-xs text-slate-500 mt-0.5 line-clamp-2">${lvl.subtitle}</div>
+                `;
+
+                if (unlocked) {
+                    card.addEventListener('click', () => {
+                        audio.playTap();
+                        startLevel(idx);
+                    });
+                } else {
+                    card.addEventListener('click', () => {
+                        showToast(`Complete Pier ${idx} first to unlock ${lvl.name}!`);
+                    });
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        function updateHUD() {
+            if (state.mode === 'campaign') {
+                const cfg = LEVELS[state.currentLevelIndex];
+                document.getElementById('hud-level-label').textContent = `Pier ${cfg.id}`;
+                document.getElementById('hud-level-name').textContent = cfg.name;
+                document.getElementById('hud-timer-label').textContent = 'Shells';
+                document.getElementById('hud-timer').textContent = `${state.shellsCollected}/${state.totalShells}`;
+            } else {
+                document.getElementById('hud-level-label').textContent = 'Survival';
+                document.getElementById('hud-level-name').textContent = 'Endless Surf';
+                document.getElementById('hud-timer-label').textContent = 'Time';
+                document.getElementById('hud-timer').textContent = `${state.elapsedTime.toFixed(1)}s`;
+            }
+
+            document.getElementById('hud-score').textContent = Math.floor(state.score);
+
+            // Tilt Gauge Dot
+            const tiltNorm = Math.max(-1, Math.min(1, state.beam.angle / state.beam.maxAngle));
+            const dot = document.getElementById('tilt-gauge-dot');
+            dot.style.transform = `translate(calc(-50% + ${tiltNorm * 44}px), 0)`;
+
+            // Wind Badge
+            const windBadge = document.getElementById('wind-badge');
+            if (Math.abs(state.wind.currentForce) > 15) {
+                windBadge.classList.remove('hidden');
+                const dirArrow = state.wind.currentForce > 0 ? 'Breeze →' : '← Breeze';
+                document.getElementById('wind-dir-text').textContent = dirArrow;
+            } else {
+                windBadge.classList.add('hidden');
+            }
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        // --- 7. INPUT HANDLING (TOUCH, DRAG, KEYBOARD, GYROSCOPE) ---
+        const btnLeft = document.getElementById('btn-tilt-left');
+        const btnRight = document.getElementById('btn-tilt-right');
+
+        function bindHoldButton(el, dir) {
+            const start = (e) => {
+                e.preventDefault();
+                audio.init();
+                state.input[dir] = true;
+                el.classList.add('pressed');
+            };
+            const end = (e) => {
+                e.preventDefault();
+                state.input[dir] = false;
+                el.classList.remove('pressed');
+            };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end, { passive: false });
+            el.addEventListener('touchcancel', end, { passive: false });
+            el.addEventListener('mousedown', start);
+            window.addEventListener('mouseup', () => {
+                if (state.input[dir]) {
+                    state.input[dir] = false;
+                    el.classList.remove('pressed');
+                }
+            });
+        }
+        bindHoldButton(btnLeft, 'left');
+        bindHoldButton(btnRight, 'right');
+
+        // Keyboard Arrows & A/D
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                state.input.left = true;
+                btnLeft.classList.add('pressed');
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.input.right = true;
+                btnRight.classList.add('pressed');
+            }
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                if (state.screen === 'playing') setScreen('paused');
+                else if (state.screen === 'paused') setScreen('playing');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                state.input.left = false;
+                btnLeft.classList.remove('pressed');
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.input.right = false;
+                btnRight.classList.remove('pressed');
+            }
+        });
+
+        // Direct Canvas Touch/Mouse Drag-to-Tilt
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state.screen !== 'playing') return;
+            audio.init();
+            state.input.dragActive = true;
+            state.input.dragStartX = e.clientX;
+            state.input.dragDelta = 0;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!state.input.dragActive || state.screen !== 'playing') return;
+            const dx = e.clientX - state.input.dragStartX;
+            state.input.dragDelta = Math.max(-1, Math.min(1, dx / (width * 0.24)));
+        });
+
+        window.addEventListener('pointerup', () => {
+            state.input.dragActive = false;
+            state.input.dragDelta = 0;
+        });
+
+        // Optional Mobile DeviceOrientation (Gyroscope)
+        const btnGyro = document.getElementById('btn-gyro');
+        function handleOrientation(event) {
+            if (!state.input.gyroEnabled) return;
+            // gamma is left-to-right tilt in degrees (-90 to 90)
+            if (typeof event.gamma === 'number') {
+                state.input.gyroGamma = Math.max(-35, Math.min(35, event.gamma));
+            }
+        }
+
+        btnGyro.addEventListener('click', async () => {
+            audio.playTap();
+            if (state.input.gyroEnabled) {
+                state.input.gyroEnabled = false;
+                state.input.gyroGamma = 0;
+                window.removeEventListener('deviceorientation', handleOrientation);
+                btnGyro.classList.remove('ring-4', 'ring-teal-400');
+                showToast('Phone Tilt (Gyroscope) OFF');
+                return;
+            }
+
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    const perm = await DeviceOrientationEvent.requestPermission();
+                    if (perm === 'granted') {
+                        state.input.gyroEnabled = true;
+                        window.addEventListener('deviceorientation', handleOrientation);
+                        btnGyro.classList.add('ring-4', 'ring-teal-400');
+                        showToast('Phone Tilt ON — Tilt device left & right!');
+                    } else {
+                        showToast('Gyroscope permission denied.');
+                    }
+                } catch (err) {
+                    showToast('Gyroscope not supported on this browser.');
+                }
+            } else if ('DeviceOrientationEvent' in window) {
+                state.input.gyroEnabled = true;
+                window.addEventListener('deviceorientation', handleOrientation);
+                btnGyro.classList.add('ring-4', 'ring-teal-400');
+                showToast('Phone Tilt ON — Tilt device left & right!');
+            } else {
+                showToast('Gyroscope sensor not detected.');
+            }
+        });
+
+        // UI Button Listeners
+        document.getElementById('btn-play-campaign').addEventListener('click', () => {
+            audio.playTap();
+            setScreen('levels');
+        });
+        document.getElementById('btn-play-endless').addEventListener('click', () => {
+            audio.playTap();
+            startEndless();
+        });
+        document.getElementById('btn-back-menu').addEventListener('click', () => {
+            audio.playTap();
+            setScreen('menu');
+        });
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            const on = audio.toggle();
+            document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+            if (on) audio.playTap();
+        });
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            audio.playTap();
+            if (state.screen === 'playing') setScreen('paused');
+        });
+        document.getElementById('btn-resume').addEventListener('click', () => {
+            audio.playTap();
+            setScreen('playing');
+        });
+        document.getElementById('btn-restart-pause').addEventListener('click', () => {
+            audio.playTap();
+            if (state.mode === 'campaign') startLevel(state.currentLevelIndex);
+            else startEndless();
+        });
+        document.getElementById('btn-quit-menu').addEventListener('click', () => {
+            audio.playTap();
+            setScreen('menu');
+        });
+        document.getElementById('btn-result-menu').addEventListener('click', () => {
+            audio.playTap();
+            setScreen('menu');
+        });
+
+        // --- 8. PHYSICS & GAMEPLAY SIMULATION ---
+        function getActiveConfig() {
+            if (state.mode === 'campaign') {
+                return LEVELS[state.currentLevelIndex];
+            }
+            // Dynamic progressive difficulty for Endless Mode
+            const difficultyScale = Math.min(1.6, 1 + state.elapsedTime / 75);
+            return {
+                tiltSpeed: 2.0,
+                gravity: 760 * difficultyScale,
+                friction: 0.993,
+                windStrength: Math.min(230, 60 + state.elapsedTime * 3.2),
+                windInterval: Math.max(2.6, 4.5 - state.elapsedTime * 0.025),
+                movingPivot: true,
+                pivotAmpX: Math.min(50, 15 + state.elapsedTime * 0.5),
+                pivotAmpY: Math.min(24, 10 + state.elapsedTime * 0.2),
+                pivotSpeed: Math.min(2.2, 1.3 + state.elapsedTime * 0.012)
+            };
+        }
+
+        function updateBallWorldPosition() {
+            const { beam, ball } = state;
+            const cos = Math.cos(beam.angle);
+            const sin = Math.sin(beam.angle);
+            // Offset along beam surface + normal upward by ball.radius + beam.thickness/2
+            const normalOffset = beam.thickness / 2 + ball.radius;
+            ball.worldX = beam.x + ball.s * cos + normalOffset * sin;
+            ball.worldY = beam.y + ball.s * sin - normalOffset * cos;
+        }
+
+        function spawnCollectParticles(x, y, color = '#fbbf24') {
+            for (let i = 0; i < 16; i++) {
+                const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+                const spd = 70 + Math.random() * 140;
+                state.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 40,
+                    size: 3 + Math.random() * 4,
+                    alpha: 1,
+                    color
+                });
+            }
+        }
+
+        function spawnWaterSplash(x, y) {
+            for (let i = 0; i < 28; i++) {
+                const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+                const spd = 120 + Math.random() * 240;
+                state.splashes.push({
+                    x: x + (Math.random() - 0.5) * 24,
+                    y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    size: 4 + Math.random() * 5,
+                    alpha: 1
+                });
+            }
+        }
+
+        function updatePhysics(dt) {
+            const cfg = getActiveConfig();
+            state.elapsedTime += dt;
+
+            // 1. Moving Pivot (Tidal Swells)
+            state.beam.baseX = width / 2;
+            state.beam.baseY = height * 0.55;
+            if (cfg.movingPivot) {
+                const t = state.elapsedTime * (cfg.pivotSpeed || 1.5);
+                state.beam.x = state.beam.baseX + Math.sin(t * 0.8) * (cfg.pivotAmpX || 0);
+                state.beam.y = state.beam.baseY + Math.sin(t) * (cfg.pivotAmpY || 14);
+            } else {
+                state.beam.x = state.beam.baseX;
+                state.beam.y = state.beam.baseY;
+            }
+
+            // 2. Sea Breeze Wind Gusts
+            if (cfg.windStrength > 0) {
+                state.wind.timer += dt;
+                if (state.wind.timer >= state.wind.nextChange) {
+                    state.wind.timer = 0;
+                    state.wind.nextChange = cfg.windInterval * (0.8 + Math.random() * 0.4);
+                    // Alternate between calm, left gust, and right gust
+                    const roll = Math.random();
+                    if (roll < 0.25) {
+                        state.wind.targetForce = 0;
+                    } else {
+                        const dir = Math.random() > 0.5 ? 1 : -1;
+                        state.wind.targetForce = dir * cfg.windStrength * (0.75 + Math.random() * 0.35);
+                    }
+                }
+                state.wind.currentForce += (state.wind.targetForce - state.wind.currentForce) * Math.min(1, dt * 2.4);
+            }
+
+            // 3. Beam Tilt Control Input
+            let tiltInput = 0;
+            if (state.input.left) tiltInput -= 1;
+            if (state.input.right) tiltInput += 1;
+
+            if (state.input.dragActive && Math.abs(state.input.dragDelta) > 0.04) {
+                // Smooth proportional steering when dragging
+                const targetAng = state.input.dragDelta * state.beam.maxAngle;
+                const diff = targetAng - state.beam.angle;
+                tiltInput = Math.max(-1.4, Math.min(1.4, diff * 4.5));
+            } else if (state.input.gyroEnabled && Math.abs(state.input.gyroGamma) > 1.5) {
+                const targetAng = (state.input.gyroGamma / 30) * state.beam.maxAngle;
+                const diff = targetAng - state.beam.angle;
+                tiltInput = Math.max(-1.4, Math.min(1.4, diff * 4.0));
+            }
+
+            // Apply angular acceleration + natural gentle damping
+            const angularAccel = tiltInput * cfg.tiltSpeed * 6.5;
+            state.beam.angularVel += angularAccel * dt;
+            state.beam.angularVel *= Math.pow(0.06, dt); // Crisp damping so platform stops reliably when released
+
+            state.beam.angle += state.beam.angularVel * dt;
+            if (state.beam.angle > state.beam.maxAngle) {
+                state.beam.angle = state.beam.maxAngle;
+                state.beam.angularVel = 0;
+            } else if (state.beam.angle < -state.beam.maxAngle) {
+                state.beam.angle = -state.beam.maxAngle;
+                state.beam.angularVel = 0;
+            }
+
+            // 4. Rolling Ball Physics on the Beam
+            if (state.ball.onBeam) {
+                // Component of gravity along tilted plank: g * sin(theta)
+                // Factor 5/7 for solid sphere rotational inertia!
+                const slopeAccel = (5 / 7) * cfg.gravity * Math.sin(state.beam.angle);
+                const windAccel = state.wind.currentForce;
+
+                state.ball.v += (slopeAccel + windAccel) * dt;
+                state.ball.v *= Math.pow(cfg.friction, dt * 60);
+                state.ball.s += state.ball.v * dt;
+
+                // Angular spin matches linear distance rolled: dTheta = ds / R
+                state.ball.rotation += (state.ball.v * dt) / state.ball.radius;
+
+                if (Math.abs(state.ball.v) > 160) {
+                    audio.playWoodCreak(Math.min(1, Math.abs(state.ball.v) / 420));
+                }
+
+                updateBallWorldPosition();
+
+                // Trail recording
+                state.ball.trail.push({ x: state.ball.worldX, y: state.ball.worldY, alpha: 0.55 });
+                if (state.ball.trail.length > 14) state.ball.trail.shift();
+
+                // Passive survival points
+                state.score += dt * 12;
+
+                // 5. Check Seashell Collectibles
+                state.shells.forEach(shell => {
+                    if (!shell.collected && Math.abs(state.ball.s - shell.s) < state.ball.radius + 18) {
+                        shell.collected = true;
+                        state.shellsCollected++;
+                        state.combo++;
+                        const bonus = shell.isPearl ? 250 : 100;
+                        state.score += bonus;
+                        audio.playShellCollect(state.combo);
+
+                        const cos = Math.cos(state.beam.angle);
+                        const sin = Math.sin(state.beam.angle);
+                        const sx = state.beam.x + shell.s * cos + (state.beam.thickness / 2 + 18) * sin;
+                        const sy = state.beam.y + shell.s * sin - (state.beam.thickness / 2 + 18) * cos;
+                        spawnCollectParticles(sx, sy, shell.isPearl ? '#f0abfc' : '#fbbf24');
+
+                        if (state.mode === 'endless') {
+                            spawnEndlessShell();
+                        } else if (state.shellsCollected >= state.totalShells) {
+                            state.goal.active = true;
+                            showToast('All shells collected! Roll into the Tiki Beacon!');
+                        }
+                    }
+                });
+
+                // 6. Check Campaign Goal Beacon
+                if (state.mode === 'campaign' && state.goal.active) {
+                    const distToGoal = Math.abs(state.ball.s - state.goal.s);
+                    if (distToGoal < state.goal.width * 0.55 && Math.abs(state.ball.v) < 220) {
+                        state.goal.holdProgress += dt / state.goal.requiredHold;
+                        if (state.goal.holdProgress >= 1) {
+                            handleLevelComplete();
+                            return;
+                        }
+                    } else {
+                        state.goal.holdProgress = Math.max(0, state.goal.holdProgress - dt * 0.8);
+                    }
+                }
+
+                // 7. Check if Ball Rolls Off Either Edge of the Pier
+                const halfWidth = state.beam.width / 2;
+                if (Math.abs(state.ball.s) > halfWidth + state.ball.radius * 0.35) {
+                    state.ball.onBeam = false;
+                    const cos = Math.cos(state.beam.angle);
+                    const sin = Math.sin(state.beam.angle);
+                    state.ball.vx = state.ball.v * cos + (state.ball.s > 0 ? 55 : -55);
+                    state.ball.vy = state.ball.v * sin + 40;
+                }
+            } else {
+                // Free-fall into the Ocean!
+                state.ball.vy += 1150 * dt;
+                state.ball.worldX += state.ball.vx * dt;
+                state.ball.worldY += state.ball.vy * dt;
+                state.ball.rotation += (state.ball.vx * dt) / state.ball.radius;
+
+                const waterSurfaceY = height * 0.82;
+                if (state.ball.worldY >= waterSurfaceY) {
+                    audio.playSplash();
+                    spawnWaterSplash(state.ball.worldX, waterSurfaceY);
+                    handleGameOver();
+                    return;
+                }
+            }
+
+            updateHUD();
+        }
+
+        function updateAmbient(dt) {
+            // Clouds
+            state.clouds.forEach(c => {
+                c.x += c.speed * dt;
+                if (c.x > width + 140) c.x = -140;
+            });
+
+            // Seagulls
+            state.seagulls.forEach(g => {
+                g.x += g.speed * g.dir * dt;
+                g.wingPhase += 6.5 * dt;
+                if (g.dir === 1 && g.x > width + 80) g.x = -80;
+                if (g.dir === -1 && g.x < -80) g.x = width + 80;
+            });
+
+            // Wind Streaks
+            const windFactor = state.wind.currentForce / 140;
+            state.windParticles.forEach(wp => {
+                const effectiveSpeed = (wp.speed * 0.35) + windFactor * wp.speed * 1.8;
+                wp.x += effectiveSpeed * dt;
+                if (wp.x > width + 60) wp.x = -60;
+                if (wp.x < -60) wp.x = width + 60;
+            });
+
+            // Collect Particles
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 260 * dt;
+                p.alpha -= dt * 1.7;
+                if (p.alpha <= 0) state.particles.splice(i, 1);
+            }
+
+            // Water Splashes
+            for (let i = state.splashes.length - 1; i >= 0; i--) {
+                const sp = state.splashes[i];
+                sp.x += sp.vx * dt;
+                sp.y += sp.vy * dt;
+                sp.vy += 580 * dt;
+                sp.alpha -= dt * 1.3;
+                if (sp.alpha <= 0) state.splashes.splice(i, 1);
+            }
+
+            // Ball Trail Fade
+            state.ball.trail.forEach(t => t.alpha *= 0.9);
+        }
+
+        function handleLevelComplete() {
+            audio.playVictory();
+            const cfg = LEVELS[state.currentLevelIndex];
+            const timeBonus = Math.max(0, Math.round((cfg.targetTime * 1.8 - state.elapsedTime) * 15));
+            state.score += timeBonus + 300;
+
+            // Star Calculation (1 to 3 stars)
+            let stars = 1;
+            if (state.elapsedTime <= cfg.targetTime * 1.35) stars = 2;
+            if (state.elapsedTime <= cfg.targetTime) stars = 3;
+
+            const prevStars = saveData.stars[cfg.id] || 0;
+            if (stars > prevStars) {
+                saveData.stars[cfg.id] = stars;
+                persistSave();
+            }
+
+            document.getElementById('result-emoji').textContent = '🏆';
+            document.getElementById('result-title').textContent = 'Pier Mastered!';
+            document.getElementById('result-subtitle').textContent = `You conquered ${cfg.name}!`;
+
+            const starsEl = document.getElementById('result-stars');
+            starsEl.classList.remove('hidden');
+            starsEl.innerHTML = [1, 2, 3].map(s =>
+                `<span class="${s <= stars ? 'text-amber-400 drop-shadow' : 'text-slate-300'}">★</span>`
+            ).join('');
+
+            document.getElementById('result-score').textContent = Math.floor(state.score);
+            document.getElementById('result-shells').textContent = `${state.shellsCollected}/${state.totalShells}`;
+            document.getElementById('result-time').textContent = `${state.elapsedTime.toFixed(1)}s`;
+
+            const primaryBtn = document.getElementById('btn-result-primary');
+            if (state.currentLevelIndex < LEVELS.length - 1) {
+                primaryBtn.innerHTML = '▶ Next Pier';
+                primaryBtn.onclick = () => {
+                    audio.playTap();
+                    startLevel(state.currentLevelIndex + 1);
+                };
+            } else {
+                primaryBtn.innerHTML = '🌊 Play Endless';
+                primaryBtn.onclick = () => {
+                    audio.playTap();
+                    startEndless();
+                };
+            }
+
+            setScreen('result');
+        }
+
+        function handleGameOver() {
+            const starsEl = document.getElementById('result-stars');
+            starsEl.classList.add('hidden');
+
+            document.getElementById('result-emoji').textContent = '🌊';
+            document.getElementById('result-title').textContent = 'Splash!';
+
+            if (state.mode === 'endless') {
+                const isNewRecord = state.elapsedTime > saveData.endlessBestTime;
+                if (isNewRecord) {
+                    saveData.endlessBestTime = state.elapsedTime;
+                    saveData.endlessBestScore = Math.max(saveData.endlessBestScore, Math.floor(state.score));
+                    persistSave();
+                }
+                document.getElementById('result-subtitle').textContent = isNewRecord
+                    ? '🎉 New Endless Survival Record!'
+                    : `Best Survival Time: ${saveData.endlessBestTime.toFixed(1)}s`;
+                document.getElementById('result-shells').textContent = `${state.shellsCollected}`;
+            } else {
+                document.getElementById('result-subtitle').textContent = 'The beach ball tumbled into the coastal waves!';
+                document.getElementById('result-shells').textContent = `${state.shellsCollected}/${state.totalShells}`;
+            }
+
+            document.getElementById('result-score').textContent = Math.floor(state.score);
+            document.getElementById('result-time').textContent = `${state.elapsedTime.toFixed(1)}s`;
+
+            const primaryBtn = document.getElementById('btn-result-primary');
+            primaryBtn.innerHTML = '↻ Try Again';
+            primaryBtn.onclick = () => {
+                audio.playTap();
+                if (state.mode === 'campaign') startLevel(state.currentLevelIndex);
+                else startEndless();
+            };
+
+            setScreen('result');
+        }
+
+        // --- 9. RICH COASTAL CANVAS RENDERING ---
+        function drawSkyAndSun(time) {
+            const theme = state.mode === 'campaign'
+                ? LEVELS[state.currentLevelIndex].skyTheme
+                : 'morning';
+
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.84);
+            if (theme === 'sunset') {
+                skyGrad.addColorStop(0, '#1e3a8a');
+                skyGrad.addColorStop(0.45, '#f97316');
+                skyGrad.addColorStop(1, '#fde047');
+            } else if (theme === 'storm') {
+                skyGrad.addColorStop(0, '#1e293b');
+                skyGrad.addColorStop(0.55, '#0284c7');
+                skyGrad.addColorStop(1, '#bae6fd');
+            } else {
+                skyGrad.addColorStop(0, '#0ea5e9');
+                skyGrad.addColorStop(0.55, '#7dd3fc');
+                skyGrad.addColorStop(1, '#fef9c3');
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Warm Radiant Sun
+            const sunX = width * 0.82;
+            const sunY = theme === 'sunset' ? height * 0.36 : height * 0.17;
+            const sunR = Math.min(width, height) * 0.085;
+
+            const halo = ctx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR * 3.4);
+            halo.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+            halo.addColorStop(0.4, 'rgba(253, 224, 71, 0.25)');
+            halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunR * 3.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Fluffy Coastal Clouds
+            state.clouds.forEach(c => {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.scale(c.scale, c.scale);
+                ctx.fillStyle = theme === 'sunset' ? 'rgba(255, 237, 213, 0.7)' : 'rgba(255, 255, 255, 0.82)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                ctx.arc(24, -6, 32, 0, Math.PI * 2);
+                ctx.arc(54, 0, 24, 0, Math.PI * 2);
+                ctx.arc(26, 10, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Flying Seagulls
+            state.seagulls.forEach(g => {
+                ctx.save();
+                ctx.translate(g.x, g.y);
+                ctx.scale(g.scale * g.dir, g.scale);
+                const flap = Math.sin(g.wingPhase) * 7;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2.6;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-14, flap);
+                ctx.quadraticCurveTo(-6, -8, 0, 0);
+                ctx.quadraticCurveTo(6, -8, 14, flap);
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function drawDistantShoreAndPierPilings() {
+            const horizonY = height * 0.74;
+
+            // Distant Golden Sandbar / Island Silhouette
+            ctx.fillStyle = '#fcd34d';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY + 8);
+            ctx.quadraticCurveTo(width * 0.25, horizonY - 14, width * 0.55, horizonY + 4);
+            ctx.quadraticCurveTo(width * 0.82, horizonY + 16, width, horizonY - 6);
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Little Beach Umbrella & Starfish on Distant Sandbar (Left Shore)
+            const umbX = Math.max(45, width * 0.11);
+            const umbY = horizonY - 2;
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(umbX, umbY + 8);
+            ctx.lineTo(umbX - 4, umbY - 26);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(umbX - 4, umbY - 24, 18, Math.PI * 1.05, Math.PI * 1.95);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(umbX - 4, umbY - 24, 9, Math.PI * 1.05, Math.PI * 1.95);
+            ctx.fill();
+
+            // Wooden Support Piling Under the Balance Beam Pivot
+            const { x, y } = state.beam;
+            const pilingW = 22;
+            const woodGrad = ctx.createLinearGradient(x - pilingW / 2, y, x + pilingW / 2, y);
+            woodGrad.addColorStop(0, '#78350f');
+            woodGrad.addColorStop(0.5, '#b45309');
+            woodGrad.addColorStop(1, '#451a03');
+
+            ctx.fillStyle = woodGrad;
+            ctx.fillRect(x - pilingW / 2, y, pilingW, height - y);
+
+            // Rope Wrappings on Piling
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 3;
+            for (let r = 0; r < 3; r++) {
+                ctx.beginPath();
+                ctx.moveTo(x - pilingW / 2 - 1, y + 24 + r * 5);
+                ctx.lineTo(x + pilingW / 2 + 1, y + 26 + r * 5);
+                ctx.stroke();
+            }
+        }
+
+        function drawOceanWaves(time) {
+            const baseWaterY = height * 0.80;
+
+            // Back Ocean Layer
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 20; x += 20) {
+                const wy = baseWaterY - 8 + Math.sin(x * 0.015 + time * 2.1) * 7;
+                ctx.lineTo(x, wy);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Front Turquoise Surf Layer with White Seafoam Crest
+            const surfGrad = ctx.createLinearGradient(0, baseWaterY, 0, height);
+            surfGrad.addColorStop(0, '#14b8a6');
+            surfGrad.addColorStop(0.45, '#0ea5e9');
+            surfGrad.addColorStop(1, '#0369a1');
+
+            ctx.fillStyle = surfGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 16; x += 16) {
+                const wy = baseWaterY + 8 + Math.sin(x * 0.022 - time * 2.8) * 9;
+                ctx.lineTo(x, wy);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Seafoam Highlight Line
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            for (let x = 0; x <= width + 16; x += 16) {
+                const wy = baseWaterY + 8 + Math.sin(x * 0.022 - time * 2.8) * 9;
+                if (x === 0) ctx.moveTo(x, wy);
+                else ctx.lineTo(x, wy);
+            }
+            ctx.stroke();
+        }
+
+        function drawWindStreaks() {
+            if (Math.abs(state.wind.currentForce) < 12) return;
+            const alphaMult = Math.min(1, Math.abs(state.wind.currentForce) / 150);
+
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${0.42 * alphaMult})`;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+
+            state.windParticles.forEach(wp => {
+                ctx.beginPath();
+                ctx.moveTo(wp.x, wp.y);
+                ctx.lineTo(wp.x + wp.len, wp.y + Math.sin(wp.x * 0.03) * 3);
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function drawBalanceBeamAndProps(time) {
+            const { beam, goal, shells } = state;
+
+            ctx.save();
+            ctx.translate(beam.x, beam.y);
+            ctx.rotate(beam.angle);
+
+            const halfW = beam.width / 2;
+            const halfH = beam.thickness / 2;
+
+            // 1. Campaign Goal Beacon Zone on the Pier
+            if (state.mode === 'campaign') {
+                const gx = goal.s;
+                const gw = goal.width;
+                const active = goal.active;
+
+                // Glowing Beacon Aura
+                ctx.fillStyle = active
+                    ? 'rgba(45, 212, 191, 0.28)'
+                    : 'rgba(148, 163, 184, 0.22)';
+                ctx.beginPath();
+                ctx.roundRect(gx - gw / 2, -halfH - 36, gw, 36, [10, 10, 0, 0]);
+                ctx.fill();
+
+                // Progress Fill Bar inside Goal Zone
+                if (active && goal.holdProgress > 0) {
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+                    const fillH = 36 * Math.min(1, goal.holdProgress);
+                    ctx.beginPath();
+                    ctx.roundRect(gx - gw / 2, -halfH - fillH, gw, fillH, 6);
+                    ctx.fill();
+                }
+
+                // Tiki Lantern Posts
+                [-gw / 2, gw / 2].forEach(px => {
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(gx + px - 3, -halfH - 32, 6, 32);
+
+                    ctx.fillStyle = active ? '#fbbf24' : '#94a3b8';
+                    ctx.beginPath();
+                    ctx.arc(gx + px, -halfH - 34, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            // 2. Weathered Coastal Wooden Pier Plank
+            const plankGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+            plankGrad.addColorStop(0, '#f59e0b');
+            plankGrad.addColorStop(0.25, '#d97706');
+            plankGrad.addColorStop(0.85, '#92400e');
+            plankGrad.addColorStop(1, '#78350f');
+
+            ctx.fillStyle = plankGrad;
+            ctx.beginPath();
+            ctx.roundRect(-halfW, -halfH, beam.width, beam.thickness, 10);
+            ctx.fill();
+
+            // Sunlit Sand/Salt Top Edge Highlight
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-halfW + 8, -halfH + 1.5);
+            ctx.lineTo(halfW - 8, -halfH + 1.5);
+            ctx.stroke();
+
+            // Wood Plank Seam Grooves & Brass Bolts
+            ctx.strokeStyle = 'rgba(69, 26, 3, 0.35)';
+            ctx.lineWidth = 1.5;
+            const step = 36;
+            for (let px = -halfW + step; px < halfW - 10; px += step) {
+                ctx.beginPath();
+                ctx.moveTo(px, -halfH + 3);
+                ctx.lineTo(px, halfH - 3);
+                ctx.stroke();
+            }
+
+            // End Bollards / Bumper Caps
+            [-halfW + 7, halfW - 7].forEach(bx => {
+                ctx.fillStyle = '#451a03';
+                ctx.beginPath();
+                ctx.arc(bx, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 3. Center Pivot Hinge Hub
+            ctx.fillStyle = '#fbbf24';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 4. Collectible Golden Seashells & Pearls
+            shells.forEach(shell => {
+                if (shell.collected) return;
+                const bobY = -halfH - 17 + Math.sin(time * 4 + shell.bobPhase) * 4;
+
+                ctx.save();
+                ctx.translate(shell.s, bobY);
+
+                // Soft Sun Halo
+                ctx.fillStyle = shell.isPearl ? 'rgba(240, 171, 252, 0.3)' : 'rgba(253, 224, 71, 0.35)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 16, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (shell.isPearl) {
+                    // Iridescent Pearl
+                    const pearlGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 11);
+                    pearlGrad.addColorStop(0, '#ffffff');
+                    pearlGrad.addColorStop(0.55, '#fae8ff');
+                    pearlGrad.addColorStop(1, '#d946ef');
+                    ctx.fillStyle = pearlGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Scallop Golden Seashell
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.strokeStyle = '#b45309';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(0, 2, 11, Math.PI * 1.1, Math.PI * 1.9);
+                    ctx.lineTo(4, 10);
+                    ctx.lineTo(-4, 10);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function drawRollingBeachBall() {
+            const { ball } = state;
+
+            // Motion Trail
+            ball.trail.forEach((pt, idx) => {
+                const ratio = (idx + 1) / ball.trail.length;
+                ctx.fillStyle = `rgba(255, 255, 255, ${pt.alpha * 0.35 * ratio})`;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, ball.radius * ratio * 0.72, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.save();
+            ctx.translate(ball.worldX, ball.worldY);
+
+            // Contact Shadow on Plank
+            if (ball.onBeam) {
+                ctx.save();
+                ctx.rotate(state.beam.angle);
+                ctx.fillStyle = 'rgba(69, 26, 3, 0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, ball.radius - 1, ball.radius * 0.85, 4.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Rotating Beach Ball Panels
+            ctx.save();
+            ctx.rotate(ball.rotation);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, ball.radius, 0, Math.PI * 2);
+            ctx.clip();
+
+            // Base Creamy White Sphere
+            ctx.fillStyle = '#fffbeb';
+            ctx.fillRect(-ball.radius, -ball.radius, ball.radius * 2, ball.radius * 2);
+
+            // Vibrant Coastal Stripes (Coral, Turquoise, Sun-Gold)
+            const stripeColors = ['#f43f5e', '#06b6d4', '#f59e0b'];
+            for (let i = 0; i < 3; i++) {
+                ctx.save();
+                ctx.rotate((i * Math.PI * 2) / 3);
+                ctx.fillStyle = stripeColors[i];
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, ball.radius * 1.1, -0.45, 0.45);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Center Beach Ball Cap Button
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(0, 0, ball.radius * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            // Glossy 3D Spherical Shading & Specular Highlight (Non-rotating light source)
+            const shadeGrad = ctx.createRadialGradient(
+                -ball.radius * 0.35, -ball.radius * 0.35, ball.radius * 0.1,
+                0, 0, ball.radius
+            );
+            shadeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
+            shadeGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.05)');
+            shadeGrad.addColorStop(1, 'rgba(15, 23, 42, 0.32)');
+
+            ctx.fillStyle = shadeGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Crisp Rim Outline
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            state.particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            state.splashes.forEach(sp => {
+                ctx.fillStyle = '#e0f2fe';
+                ctx.globalAlpha = Math.max(0, sp.alpha);
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        // --- 10. MAIN ANIMATION LOOP ---
+        let lastTimestamp = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const rawDt = (timestamp - lastTimestamp) / 1000;
+            lastTimestamp = timestamp;
+            // Clamp dt to avoid physics jumps on tab switch
+            const dt = Math.min(0.05, Math.max(0.001, rawDt));
+            const timeSec = timestamp / 1000;
+
+            if (state.screen === 'playing') {
+                updatePhysics(dt);
+                updateAmbient(dt);
+            } else {
+                // Keep ocean waves, clouds, and seagulls gently animated on menus
+                updateAmbient(dt);
+                if (state.screen === 'menu' || state.screen === 'levels') {
+                    // Gentle idle demo sway on title screen
+                    state.beam.x = width / 2;
+                    state.beam.y = height * 0.58;
+                    state.beam.angle = Math.sin(timeSec * 1.1) * 0.14;
+                    state.ball.s = Math.sin(timeSec * 1.1 - 0.5) * (state.beam.width * 0.24);
+                    state.ball.rotation = state.ball.s / state.ball.radius;
+                    updateBallWorldPosition();
+                }
+            }
+
+            // Render Frame
+            drawSkyAndSun(timeSec);
+            drawWindStreaks();
+            drawDistantShoreAndPierPilings();
+            drawBalanceBeamAndProps(timeSec);
+            drawRollingBeachBall();
+            drawOceanWaves(timeSec);
+            drawParticles();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            refreshMenuStats();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
